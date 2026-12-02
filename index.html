@@ -1,0 +1,155 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Library Management System</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:Arial,sans-serif}
+body{background:#f3f5f9;color:#202b3c;padding:25px}
+.container{max-width:1000px;margin:auto}
+header{background:#172b4d;color:white;padding:28px;border-radius:15px;margin-bottom:25px}
+header p{color:#cbd5e1;margin-top:8px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:15px;margin-bottom:20px}
+.stat,.panel{background:white;padding:20px;border-radius:12px;box-shadow:0 3px 12px #0000000b}
+.stat h2{font-size:27px;color:#3157a4;margin-top:8px}
+.panel{margin-bottom:20px}
+h3{margin-bottom:15px}
+input{padding:12px;border:1px solid #d7dce5;border-radius:8px;width:100%;margin:5px 0}
+.form{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+button{border:0;padding:11px 15px;border-radius:8px;cursor:pointer;font-weight:bold;background:#3157a4;color:white;margin:5px 3px}
+button:hover{opacity:.85}
+.delete{background:#dc3545}
+.return{background:#198754}
+.search{margin-bottom:12px}
+table{width:100%;border-collapse:collapse;min-width:650px}
+th,td{text-align:left;padding:13px;border-bottom:1px solid #eee}
+th{background:#f5f7fb}
+.table-wrap{overflow-x:auto}
+.status{font-weight:bold;color:#198754}
+.issued{color:#dc3545}
+@media(max-width:600px){body{padding:12px}.stats{grid-template-columns:1fr}.form{grid-template-columns:1fr}header{padding:20px}}
+</style>
+</head>
+<body>
+<div class="container">
+<header>
+<h1>📚 Library Management System</h1>
+<p>Manage books, track availability and handle book records.</p>
+</header>
+
+<div class="stats">
+<div class="stat">Total Books<h2 id="total">0</h2></div>
+<div class="stat">Available Books<h2 id="available">0</h2></div>
+<div class="stat">Issued Books<h2 id="issued">0</h2></div>
+</div>
+
+<div class="panel">
+<h3>Add New Book</h3>
+<div class="form">
+<input id="title" placeholder="Book Title">
+<input id="author" placeholder="Author Name">
+<input id="isbn" placeholder="ISBN / Book ID">
+<input id="copies" type="number" min="1" placeholder="Number of Copies">
+</div>
+<button onclick="addBook()">+ Add Book</button>
+</div>
+
+<div class="panel">
+<h3>Book Records</h3>
+<input class="search" id="search" placeholder="Search by title, author or ISBN..." oninput="render()">
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Book</th><th>Author</th><th>ISBN</th><th>Available</th><th>Actions</th></tr>
+</thead>
+<tbody id="bookList"></tbody>
+</table>
+</div>
+</div>
+</div>
+
+<script>
+let books=JSON.parse(localStorage.getItem("libraryBooks"))||[];
+
+function save(){
+localStorage.setItem("libraryBooks",JSON.stringify(books));
+render();
+}
+
+function addBook(){
+let title=document.getElementById("title").value.trim();
+let author=document.getElementById("author").value.trim();
+let isbn=document.getElementById("isbn").value.trim();
+let copies=Number(document.getElementById("copies").value);
+
+if(!title||!author||!isbn||!Number.isInteger(copies)||copies<1){
+alert("Please enter valid details in all fields!");
+return;
+}
+if(books.some(b=>b.isbn===isbn)){
+alert("This ISBN already exists!");
+return;
+}
+books.push({title,author,isbn,copies,available:copies});
+["title","author","isbn","copies"].forEach(id=>document.getElementById(id).value="");
+save();
+}
+
+function issueBook(isbn){
+let book=books.find(b=>b.isbn===isbn);
+if(book&&book.available>0){book.available--;save();}
+else alert("No copies available!");
+}
+
+function returnBook(isbn){
+let book=books.find(b=>b.isbn===isbn);
+if(book&&book.available<book.copies){book.available++;save();}
+else alert("All copies are already available!");
+}
+
+function deleteBook(isbn){
+if(confirm("Delete this book record?")){
+books=books.filter(b=>b.isbn!==isbn);
+save();
+}
+}
+
+function render(){
+let query=document.getElementById("search").value.toLowerCase();
+let filtered=books.filter(b=>
+(b.title+" "+b.author+" "+b.isbn).toLowerCase().includes(query)
+);
+document.getElementById("bookList").innerHTML=filtered.map(b=>`
+<tr>
+<td>${escapeHTML(b.title)}</td>
+<td>${escapeHTML(b.author)}</td>
+<td>${escapeHTML(b.isbn)}</td>
+<td class="${b.available===0?'issued':'status'}">${b.available}/${b.copies}</td>
+<td>
+<button onclick="issueBook('${encodeURIComponent(b.isbn)}')">Issue</button>
+<button class="return" onclick="returnBook('${encodeURIComponent(b.isbn)}')">Return</button>
+<button class="delete" onclick="deleteBook('${encodeURIComponent(b.isbn)}')">Delete</button>
+</td>
+</tr>`).join("");
+document.getElementById("total").textContent=books.reduce((s,b)=>s+b.copies,0);
+document.getElementById("available").textContent=books.reduce((s,b)=>s+b.available,0);
+document.getElementById("issued").textContent=books.reduce((s,b)=>s+b.copies-b.available,0);
+}
+
+function escapeHTML(value){
+return String(value).replace(/[&<>"']/g,c=>({
+"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+}[c]));
+}
+function decodeISBN(value){return decodeURIComponent(value);}
+const oldIssue=issueBook,oldReturn=returnBook,oldDelete=deleteBook;
+issueBook=value=>oldIssue(decodeISBN(value));
+returnBook=value=>oldReturn(decodeISBN(value));
+deleteBook=value=>oldDelete(decodeISBN(value));
+
+render();
+</script>
+</body>
+</html>
